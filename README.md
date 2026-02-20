@@ -41,33 +41,41 @@ Wingman is not just an AI assistant—it's a **workspace** that manages projects
 ## Directory Structure
 
 ```
-wingman/
-├── gateway/                    # Gateway application
-│   ├── src/
-│   │   ├── channels/           # Telegram, Discord
-│   │   ├── orchestrator/       # Core logic
-│   │   ├── agents/             # Email, research, digest
-│   │   ├── skills/             # Skills system
-│   │   ├── permissions/        # Permission enforcement
-│   │   ├── memory/             # Memory operations
-│   │   ├── mcp/                # MCP integration
-│   │   └── push/               # Proactive push
-│   └── config/
+project-wingman/                 # Development repository
+├── wingman/                     # Workspace (users download this)
+│   ├── gateway/                 # Gateway application
+│   │   ├── src/
+│   │   │   ├── channels/        # Telegram, Discord
+│   │   │   ├── orchestrator/    # Core logic
+│   │   │   ├── agents/          # Email, research, digest
+│   │   │   ├── skills/          # Skills system
+│   │   │   ├── permissions/     # Permission enforcement
+│   │   │   ├── memory/          # Memory operations
+│   │   │   ├── mcp/             # MCP integration
+│   │   │   └── push/            # Proactive push
+│   │   └── config/
+│   │
+│   ├── .wingman/                # Workspace config
+│   │   ├── skills/              # Skills (core + custom)
+│   │   ├── memory/              # MEMORY.md, STATE.json
+│   │   ├── agents/              # Agent configs
+│   │   └── config/              # Workspace settings
+│   │
+│   ├── projects/                # Project contexts
+│   ├── references/              # User reference docs
+│   ├── inbox/                   # Incoming items
+│   ├── drafts/                  # Work in progress
+│   ├── research/                # Research outputs
+│   ├── archive/                 # Completed items
+│   └── logs/                    # Activity logs
 │
-├── .wingman/                   # Workspace config
-│   ├── skills/                 # Skills (core + custom)
-│   ├── memory/                 # MEMORY.md, STATE.json
-│   ├── agents/                 # Agent configs
-│   └── config/                 # Workspace settings
+├── docs/                        # Project documentation
+│   ├── ARCHITECTURE.md
+│   ├── MVP_REQUIREMENTS.md
+│   ├── SKILLS_SCHEMA.md
+│   └── SECURITY.md
 │
-├── projects/                   # Project contexts
-├── references/                 # User reference docs
-├── inbox/                      # Incoming items
-├── drafts/                     # Work in progress
-├── research/                   # Research outputs
-├── archive/                    # Completed items
-├── logs/                       # Activity logs
-└── docs/                       # Project documentation
+└── README.md
 ```
 
 ## MVP Scope
@@ -109,8 +117,11 @@ wingman/
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/wingman.git
-cd wingman
+git clone https://github.com/jeffwweee/project-wingman.git
+
+# Copy workspace to your preferred location
+cp -r project-wingman/wingman ~/wingman-workspace
+cd ~/wingman-workspace
 
 # Install dependencies (when available)
 cd gateway && npm install
