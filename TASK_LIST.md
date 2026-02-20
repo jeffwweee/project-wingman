@@ -1,8 +1,8 @@
 # Task List: Project Wingman
 
 ## Sprint Goals
-- **Current Sprint**: Phase 1 - Workspace Foundation
-- **Target**: Complete WS-001 through WS-004, SC-001, SC-002
+- **Current Sprint**: Phase 2 - Channel Layer
+- **Target**: Complete CH-001 through CH-005
 
 ---
 
@@ -10,12 +10,12 @@
 
 | ID | Feature | Priority | Status |
 |----|---------|----------|--------|
-| WS-001 | Workspace initialization (`wingman init`) | P0 | ⏳ Pending |
-| WS-002 | Load memory (MEMORY.md on startup) | P0 | ⏳ Pending |
-| WS-003 | Project switching (`/project use <name>`) | P0 | ⏳ Pending |
-| WS-004 | Reference documents (references/ folder) | P0 | ⏳ Pending |
-| SC-001 | Workspace sandbox (agents confined to workspace) | P0 | ⏳ Pending |
-| SC-002 | MCP whitelist (only whitelisted servers) | P0 | ⏳ Pending |
+| WS-001 | Workspace initialization (`wingman init`) | P0 | ✅ Done |
+| WS-002 | Load memory (MEMORY.md on startup) | P0 | ✅ Done |
+| WS-003 | Project switching (`/project use <name>`) | P0 | ✅ Done |
+| WS-004 | Reference documents (references/ folder) | P0 | ✅ Done |
+| SC-001 | Workspace sandbox (agents confined to workspace) | P0 | ✅ Done |
+| SC-002 | MCP whitelist (only whitelisted servers) | P0 | ✅ Done |
 
 ---
 
