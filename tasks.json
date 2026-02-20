@@ -1,0 +1,555 @@
+{
+  "project": "project-wingman",
+  "last_updated": "2026-02-20T12:00:00Z",
+  "current_focus": "PHASE-1",
+  "features": [
+    {
+      "id": "WS-001",
+      "category": "core",
+      "priority": "P0",
+      "phase": 1,
+      "description": "Workspace initialization - wingman init creates workspace structure",
+      "steps": [
+        "Run wingman init command",
+        "Verify .wingman/ directory created with all subdirs",
+        "Verify projects/, references/, inbox/, drafts/, research/, archive/, logs/ created",
+        "Verify default config files generated"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "WS-002",
+      "category": "core",
+      "priority": "P0",
+      "phase": 1,
+      "description": "Load memory - Wingman loads MEMORY.md on startup",
+      "steps": [
+        "Create MEMORY.md with test content",
+        "Start Wingman",
+        "Verify memory content is loaded and accessible"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "WS-003",
+      "category": "core",
+      "priority": "P0",
+      "phase": 1,
+      "description": "Project switching - /project use <name> loads project context",
+      "steps": [
+        "Create test project in projects/alpha/",
+        "Send /project use alpha command",
+        "Verify project context is loaded",
+        "Verify session reflects active project"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "WS-004",
+      "category": "core",
+      "priority": "P0",
+      "phase": 1,
+      "description": "Reference documents - Wingman can read from references/ folder",
+      "steps": [
+        "Add test document to references/docs/",
+        "Query Wingman about document content",
+        "Verify Wingman retrieves correct information"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "CH-001",
+      "category": "core",
+      "priority": "P0",
+      "phase": 2,
+      "description": "Telegram connection - Connect to Telegram via bot token",
+      "steps": [
+        "Configure bot token in channels.yaml",
+        "Start Wingman gateway",
+        "Verify bot appears online in Telegram",
+        "Send test message to bot"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "CH-002",
+      "category": "core",
+      "priority": "P0",
+      "phase": 2,
+      "description": "Send/receive messages - Full bidirectional messaging",
+      "steps": [
+        "Send message to bot from Telegram",
+        "Verify bot receives message",
+        "Verify bot can send response",
+        "Test message formatting"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "CH-003",
+      "category": "core",
+      "priority": "P0",
+      "phase": 2,
+      "description": "Message chunking - Messages >4096 chars split intelligently",
+      "steps": [
+        "Send message >4096 characters",
+        "Verify message split into chunks",
+        "Verify continuation markers added",
+        "Verify all chunks received in order"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "CH-004",
+      "category": "core",
+      "priority": "P0",
+      "phase": 2,
+      "description": "Code block preservation - Code blocks never split mid-block",
+      "steps": [
+        "Send message with code block >4096 chars",
+        "Verify code block not split",
+        "Verify syntax highlighting preserved"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "CH-005",
+      "category": "core",
+      "priority": "P0",
+      "phase": 2,
+      "description": "Discord connection - Connect to Discord via bot token",
+      "steps": [
+        "Configure Discord bot token in channels.yaml",
+        "Start Wingman gateway",
+        "Verify bot appears online in Discord",
+        "Send test message in Discord channel"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "OR-001",
+      "category": "core",
+      "priority": "P0",
+      "phase": 3,
+      "description": "Task decomposition - Complex requests spawn appropriate agents",
+      "steps": [
+        "Send complex multi-step request",
+        "Verify orchestrator decomposes into tasks",
+        "Verify appropriate agents identified"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "OR-002",
+      "category": "core",
+      "priority": "P0",
+      "phase": 3,
+      "description": "Parallel execution - Multiple agents run in parallel",
+      "steps": [
+        "Send request requiring multiple independent agents",
+        "Verify agents spawn in parallel",
+        "Verify results aggregated correctly"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "OR-003",
+      "category": "core",
+      "priority": "P0",
+      "phase": 3,
+      "description": "Sequential execution - Agents can wait for others",
+      "steps": [
+        "Send request with dependent tasks",
+        "Verify agents execute in correct order",
+        "Verify downstream agent receives upstream results"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "AG-001",
+      "category": "core",
+      "priority": "P0",
+      "phase": 4,
+      "description": "Email agent spawn - email-agent handles email operations",
+      "steps": [
+        "Send email-related request",
+        "Verify email-agent spawned",
+        "Verify agent processes request correctly"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "AG-002",
+      "category": "core",
+      "priority": "P0",
+      "phase": 4,
+      "description": "Research agent spawn - research-agent handles web research",
+      "steps": [
+        "Send research request",
+        "Verify research-agent spawned",
+        "Verify agent returns research results"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "AG-003",
+      "category": "core",
+      "priority": "P0",
+      "phase": 4,
+      "description": "Digest agent spawn - digest-agent generates summaries",
+      "steps": [
+        "Trigger digest generation",
+        "Verify digest-agent spawned",
+        "Verify formatted digest returned"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "SK-001",
+      "category": "core",
+      "priority": "P0",
+      "phase": 5,
+      "description": "Skills loaded - 8+ core skills loaded on startup",
+      "steps": [
+        "Start Wingman",
+        "Count loaded skills",
+        "Verify count >= 8",
+        "Verify all core skills present"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "SK-002",
+      "category": "core",
+      "priority": "P0",
+      "phase": 5,
+      "description": "/skills list - Shows all available skills",
+      "steps": [
+        "Send /skills list command",
+        "Verify all skills displayed",
+        "Verify skill categories shown"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "SK-003",
+      "category": "core",
+      "priority": "P0",
+      "phase": 5,
+      "description": "Skill execution - Skills execute with proper context",
+      "steps": [
+        "Execute a skill with required context",
+        "Verify skill receives workspace context",
+        "Verify skill returns expected result"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "EM-001",
+      "category": "core",
+      "priority": "P0",
+      "phase": 6,
+      "description": "Email forwarding - Forwarded emails trigger email-agent",
+      "steps": [
+        "Forward email to Wingman address",
+        "Verify email-agent triggered",
+        "Verify email content processed"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "EM-002",
+      "category": "core",
+      "priority": "P0",
+      "phase": 6,
+      "description": "Gmail OAuth - Gmail authentication working",
+      "steps": [
+        "Initiate OAuth flow",
+        "Complete authorization",
+        "Verify tokens stored securely",
+        "Verify token refresh works"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "EM-003",
+      "category": "core",
+      "priority": "P0",
+      "phase": 6,
+      "description": "Gmail read - Read emails via /email read",
+      "steps": [
+        "Send /email read latest 5 command",
+        "Verify emails retrieved",
+        "Verify formatted output"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "EM-004",
+      "category": "core",
+      "priority": "P0",
+      "phase": 6,
+      "description": "Gmail compose - Draft emails via /email compose",
+      "steps": [
+        "Send /email compose command with details",
+        "Verify draft created",
+        "Verify draft content matches request"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "EM-005",
+      "category": "core",
+      "priority": "P0",
+      "phase": 6,
+      "description": "Gmail send - Send emails with approval",
+      "steps": [
+        "Request email send",
+        "Verify approval request sent",
+        "Approve request",
+        "Verify email sent"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "PM-001",
+      "category": "core",
+      "priority": "P0",
+      "phase": 7,
+      "description": "Permission tiers - 3-tier permission model working",
+      "steps": [
+        "Verify autonomous tier allows bot operations",
+        "Verify read-only tier allows reading",
+        "Verify elevated tier requires approval"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "PM-002",
+      "category": "core",
+      "priority": "P0",
+      "phase": 7,
+      "description": "Approval workflow - Elevated actions require approval",
+      "steps": [
+        "Request elevated action",
+        "Verify approval request sent to channel",
+        "Test approve flow",
+        "Test deny flow"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "PM-003",
+      "category": "core",
+      "priority": "P0",
+      "phase": 7,
+      "description": "/permissions - Shows all active grants",
+      "steps": [
+        "Grant a permission",
+        "Send /permissions command",
+        "Verify grant displayed correctly"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "PP-001",
+      "category": "core",
+      "priority": "P0",
+      "phase": 7,
+      "description": "Morning digest - Scheduled digest delivered at configured time",
+      "steps": [
+        "Configure digest time in push.yaml",
+        "Wait for scheduled time or trigger manually",
+        "Verify digest delivered to channel"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "PP-002",
+      "category": "core",
+      "priority": "P0",
+      "phase": 7,
+      "description": "/digest now - Triggers immediate digest",
+      "steps": [
+        "Send /digest now command",
+        "Verify digest generated",
+        "Verify digest delivered to channel"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "SC-001",
+      "category": "reliability",
+      "priority": "P0",
+      "phase": 1,
+      "description": "Workspace sandbox - Agents confined to workspace",
+      "steps": [
+        "Attempt file operation outside workspace",
+        "Verify operation blocked",
+        "Verify security error logged"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    },
+    {
+      "id": "SC-002",
+      "category": "reliability",
+      "priority": "P0",
+      "phase": 1,
+      "description": "MCP whitelist - Only whitelisted servers used",
+      "steps": [
+        "Attempt to use non-whitelisted MCP server",
+        "Verify request blocked",
+        "Verify only whitelisted servers accessible"
+      ],
+      "passes": false,
+      "verified_at": null,
+      "verified_by": null,
+      "notes": ""
+    }
+  ],
+  "phases": [
+    {
+      "id": 1,
+      "name": "Workspace Foundation",
+      "duration_weeks": 2,
+      "features": ["WS-001", "WS-002", "WS-003", "WS-004", "SC-001", "SC-002"]
+    },
+    {
+      "id": 2,
+      "name": "Channel Layer",
+      "duration_weeks": 2,
+      "features": ["CH-001", "CH-002", "CH-003", "CH-004", "CH-005"]
+    },
+    {
+      "id": 3,
+      "name": "Orchestrator",
+      "duration_weeks": 2,
+      "features": ["OR-001", "OR-002", "OR-003"]
+    },
+    {
+      "id": 4,
+      "name": "Core Agents",
+      "duration_weeks": 2,
+      "features": ["AG-001", "AG-002", "AG-003"]
+    },
+    {
+      "id": 5,
+      "name": "Skills System",
+      "duration_weeks": 2,
+      "features": ["SK-001", "SK-002", "SK-003"]
+    },
+    {
+      "id": 6,
+      "name": "Email Integration",
+      "duration_weeks": 2,
+      "features": ["EM-001", "EM-002", "EM-003", "EM-004", "EM-005"]
+    },
+    {
+      "id": 7,
+      "name": "Permissions & Push",
+      "duration_weeks": 2,
+      "features": ["PM-001", "PM-002", "PM-003", "PP-001", "PP-002"]
+    }
+  ],
+  "metrics": {
+    "total": 30,
+    "passing": 0,
+    "failing": 0,
+    "by_phase": {
+      "1": { "total": 6, "passing": 0 },
+      "2": { "total": 5, "passing": 0 },
+      "3": { "total": 3, "passing": 0 },
+      "4": { "total": 3, "passing": 0 },
+      "5": { "total": 3, "passing": 0 },
+      "6": { "total": 5, "passing": 0 },
+      "7": { "total": 5, "passing": 0 }
+    }
+  }
+}
