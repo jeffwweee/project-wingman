@@ -5,7 +5,10 @@
 Wingman is a **workspace-based AI assistant** inspired by Clawdbot, with enhanced orchestration capabilities, tiered permissions, and restricted security model.
 
 **Key Differentiators from Clawdbot:**
-- **Orchestrator pattern** - Wingman spawns and coordinates agents rather than executing directly
+- **CLI-first design** - Uses Claude Code CLI (or compatible) instead of direct API calls
+- **No API billing** - Users leverage existing CLI subscriptions (Claude Pro, etc.)
+- **Tmux session management** - Main orchestrator + spawned subagent sessions
+- **Handoff packet system** - Structured communication between orchestrator and subagents
 - **Tiered permissions** - Autonomous, read-only, and elevated access levels
 - **Restricted workspace** - Sandboxed execution with MCP whitelist
 - **Project context** - Switch between projects with isolated memory
@@ -26,32 +29,31 @@ Wingman is a **workspace-based AI assistant** inspired by Clawdbot, with enhance
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                 LAYER 2: GATEWAY / ORCHESTRATOR                          │
+│                      LAYER 2: GATEWAY (Node.js)                          │
 │  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │                      ORCHESTRATOR CORE                           │   │
-│  │  • Message routing across channels                               │   │
-│  │  • Session management (per channel, per user)                   │   │
-│  │  • Project context loading & switching                          │   │
-│  │  • Task decomposition into agent tasks                          │   │
-│  │  • Agent spawning (parallel & sequential)                       │   │
-│  │  • Result aggregation & response formatting                     │   │
-│  │  • Permission enforcement                                        │   │
-│  │  • Skill loading & execution                                     │   │
+│  │                      GATEWAY CORE                                │   │
+│  │  • Channel adapters (Telegram, Discord)                         │   │
+│  │  • Inbox/Outbox file management                                 │   │
+│  │  • Message formatting & chunking                                 │   │
+│  │  • Tmux session management                                      │   │
+│  │  • Reminder scheduler (timer-based, no LLM)                    │   │
+│  │  • Cron scheduler (spawns CLI instances)                        │   │
+│  │  • Result aggregation from subagents                            │   │
 │  └─────────────────────────────────────────────────────────────────┘   │
 │                              │                                          │
 │         ┌────────────────────┼────────────────────┐                    │
 │         │                    │                    │                     │
 │         ▼                    ▼                    ▼                     │
-│  ┌─────────────┐      ┌─────────────┐      ┌─────────────┐            │
-│  │     LLM     │      │   AGENTS    │      │   SKILLS    │            │
-│  │  (Claude)   │      │             │      │             │            │
-│  │             │      │ • email     │      │ • core      │            │
-│  │ • Sonnet    │      │ • research  │      │ • custom    │            │
-│  │ • Opus      │      │ • digest    │      │ • community │            │
-│  │ • Haiku     │      │ • analytics │      │             │            │
-│  └─────────────┘      └─────────────┘      └─────────────┘            │
-│         │                    │                    │                    │
-│         └────────────────────┼────────────────────┘                    │
+│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐         │
+│  │MAIN ORCHESTRATOR│  │  SUBAGENT CLI   │  │   CRON CLI      │         │
+│  │ (tmux: claude)  │  │(tmux: agent-N)  │  │ (tmux: cron)    │         │
+│  │                 │  │                 │  │                 │         │
+│  │ • Interactive   │  │ • Parallel      │  │ • Scheduled     │         │
+│  │ • Context-heavy │  │ • Task-specific │  │ • Digests       │         │
+│  │ • Spawns agents │  │ • Handoff pkt   │  │ • Maintenance   │         │
+│  └─────────────────┘  └─────────────────┘  └─────────────────┘         │
+│         │                    │                    │                     │
+│         └────────────────────┼────────────────────┘                     │
 │                              │                                          │
 └──────────────────────────────┼──────────────────────────────────────────┘
                                │
@@ -61,10 +63,12 @@ Wingman is a **workspace-based AI assistant** inspired by Clawdbot, with enhance
 │  ┌─────────────────────────────────────────────────────────────────┐   │
 │  │                      FILE SYSTEM                                 │   │
 │  │  .wingman/        projects/        inbox/        research/      │   │
-│  │  ├── skills/      ├── alpha/       ├── emails/   └── 2026-02/  │   │
-│  │  ├── memory/      ├── beta/        └── tasks/                   │   │
-│  │  ├── agents/      └── ...                                       │   │
-│  │  └── config/                                                     │   │
+│  │  ├── skills/      ├── alpha/       ├── msgs/    └── 2026-02/   │   │
+│  │  ├── memory/      ├── beta/        ├── handoffs/                │   │
+│  │  ├── sessions/    └── ...          └── reminders/               │   │
+│  │  └── config/                      outbox/                       │   │
+│  │                                     ├── msgs/                    │   │
+│  │                                     └── results/                 │   │
 │  └─────────────────────────────────────────────────────────────────┘   │
 │  ┌─────────────────────────────────────────────────────────────────┐   │
 │  │                   MEMORY LAYER                                   │   │
@@ -111,31 +115,6 @@ interface Channel {
   formatMarkdown(text: string): string;  // Platform-specific markdown
   chunkMessage(text: string): string[];  // Split long messages
 }
-
-// Message chunking configuration
-interface ChunkingConfig {
-  maxLength: number;           // Platform limit (Telegram: 4096, Discord: 2000)
-  preserveCodeBlocks: boolean; // Don't split inside code blocks
-  preserveTables: boolean;     // Don't split inside tables
-  overlapLines: number;        // Lines to repeat at chunk boundaries for context
-}
-
-interface IncomingMessage {
-  channelId: string;
-  chatId: string;
-  userId: string;
-  content: string | Buffer;
-  type: 'text' | 'photo' | 'document' | 'voice';
-  replyTo?: string;
-  timestamp: Date;
-}
-
-interface Message {
-  text: string;
-  parseMode?: 'markdown' | 'html' | 'plain';
-  replyMarkup?: InlineKeyboard;
-  replyTo?: string;
-}
 ```
 
 ### Channel Support Matrix
@@ -148,206 +127,270 @@ interface Message {
 | iMessage | ❌ | ✅ | macOS only |
 | Web Chat | ❌ | ✅ | Dashboard integration |
 
-### Message Chunking Strategy
-
-Different platforms have different message length limits:
-
-| Platform | Max Length | Notes |
-|----------|------------|-------|
-| Telegram | 4096 chars | Including Markdown formatting |
-| Discord | 2000 chars | Per message |
-| WhatsApp | 4096 chars | Via API |
-
-**Chunking Rules:**
-
-1. **Preserve Code Blocks** - Never split inside ```code blocks```
-2. **Preserve Tables** - Keep tables intact across chunks
-3. **Split at Boundaries** - Prefer splitting at paragraph breaks
-4. **Add Continuation Markers** - Indicate when message continues
-5. **Context Overlap** - Repeat header/context at chunk start
-
-**Implementation:**
-
-```typescript
-class MessageChunker {
-  chunk(text: string, maxLength: number): string[] {
-    // 1. If within limit, return as-is
-    if (text.length <= maxLength) return [text];
-
-    // 2. Identify protected regions (code blocks, tables)
-    const protectedRegions = this.findProtectedRegions(text);
-
-    // 3. Find safe split points (paragraph breaks, outside protected)
-    const splitPoints = this.findSplitPoints(text, maxLength, protectedRegions);
-
-    // 4. Split and add continuation markers
-    return this.splitWithMarkers(text, splitPoints);
-  }
-
-  private findProtectedRegions(text: string): Region[] {
-    // Find ```code blocks``` and tables
-  }
-
-  private findSplitPoints(text: string, maxLen: number, protected: Region[]): number[] {
-    // Find paragraph breaks that don't intersect protected regions
-  }
-
-  private splitWithMarkers(text: string, points: number[]): string[] {
-    // Split and add "📄 Continued..." markers
-  }
-}
-```
-
-**Chunk Output Example:**
-
-```
-Chunk 1:
-...content...
-📄 Continued in next message...
-
-Chunk 2:
-📄 Continued from previous...
-...content...
-```
-
-### Event Ingestion (Email Forwarding)
-
-For email events, Wingman uses **forwarding-based ingestion**:
-
-```
-User's Gmail/Outlook
-    │
-    ├── Filter: "Label:Wingman" → Auto-forward to bot email
-    │
-    └── Manual: User forwards email to bot email
-
-Bot Email (wingman@yourdomain.com)
-    │
-    └── Gateway receives → Creates inbox item → Triggers email-agent
-```
-
-**Setup Guide for Users:**
-```
-Gmail:
-  Settings > Filters > Create filter >
-  Has the words: label:Wingman >
-  Forward to: wingman@yourdomain.com
-
-Outlook:
-  Settings > Rules > Create rule >
-  Condition: Category is "Wingman" >
-  Action: Forward to wingman@yourdomain.com
-```
-
 ---
 
 ## Layer 2: Gateway / Orchestrator
 
-The Orchestrator is Wingman's brain. It doesn't execute tasks directly—it spawns and coordinates agents.
+The Gateway is a Node.js application that coordinates all components. It does **not** make LLM API calls directly.
 
-### Orchestrator Responsibilities
+### Gateway Responsibilities
 
 ```yaml
-orchestrator:
+gateway:
   responsibilities:
-    - message_routing: Route incoming messages to appropriate handlers
-    - session_management: Maintain context per channel/user
-    - project_switching: Load/unload project contexts
-    - task_decomposition: Break complex requests into agent tasks
-    - agent_coordination: Spawn, monitor, and coordinate agents
-    - permission_enforcement: Check permissions before actions
-    - skill_execution: Load and execute skills
-    - result_aggregation: Combine results from multiple agents
+    channel_management:
+      - Connect to Telegram, Discord, etc.
+      - Receive messages, write to inbox/messages/
+      - Read from outbox/messages/, send to channels
+
+    inbox_outbox:
+      - Manage message queue files
+      - Watch for new items
+      - Clean up processed items
+
+    tmux_management:
+      - Start main orchestrator session
+      - Spawn subagent sessions for parallel tasks
+      - Spawn cron sessions for scheduled tasks
+      - Monitor session health
+
+    reminders:
+      - Load reminders from inbox/reminders/
+      - Manage in-memory timers
+      - Persist state across restarts
+      - Trigger at scheduled time (no LLM needed for simple reminders)
+
+    cron_scheduling:
+      - Schedule tasks (morning digest, etc.)
+      - Spawn CLI instances at trigger time
+      - Collect and deliver results
 ```
 
-### Agent Spawning Patterns
+### CLI Session Management
 
-#### Parallel Execution
-```yaml
-# Example: Draft email with embedded analytics
-task: "Send monthly report to sarah@company.com"
-
-orchestration:
-  parallel:
-    - agent: email-agent
-      task: "draft email with placeholders"
-      output: drafts/monthly_report.md
-
-    - agent: analytics-agent
-      task: "generate monthly metrics"
-      output: reports/metrics_feb.md
-
-  sequential:
-    - wait_for: [email-agent, analytics-agent]
-    - agent: email-agent
-      task: "attach report and finalize draft"
-      input:
-        - drafts/monthly_report.md
-        - reports/metrics_feb.md
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        TMUX SESSIONS                         │
+├─────────────────────────────────────────────────────────────┤
+│                                                              │
+│  ┌─────────────────────────────────────────────────────┐    │
+│  │  claude (Main Orchestrator)                         │    │
+│  │  • Always running                                   │    │
+│  │  • Watches inbox/messages/                          │    │
+│  │  • Interactive conversation                         │    │
+│  │  • Spawns subagents via handoff packets             │    │
+│  └─────────────────────────────────────────────────────┘    │
+│                                                              │
+│  ┌─────────────────────────────────────────────────────┐    │
+│  │  agent-001 (Subagent)                               │    │
+│  │  • Spawned on demand                                │    │
+│  │  • Reads handoff packet                             │    │
+│  │  - Executes specific task                           │    │
+│  │  • Writes result to outbox/results/                 │    │
+│  │  • Terminates when complete                         │    │
+│  └─────────────────────────────────────────────────────┘    │
+│                                                              │
+│  ┌─────────────────────────────────────────────────────┐    │
+│  │  cron (Scheduled Tasks)                              │    │
+│  │  • Spawned by gateway at scheduled time             │    │
+│  │  • Reads handoff from inbox/handoffs/cron-*         │    │
+│  │  • Generates digest, sends to outbox                │    │
+│  │  • Terminates when complete                         │    │
+│  └─────────────────────────────────────────────────────┘    │
+│                                                              │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-#### Sequential Execution
-```yaml
-# Example: Research competitor
-task: "Research AcmeCorp and summarize findings"
+### Inbox/Outbox Communication
 
-orchestration:
-  sequential:
-    - agent: research-agent
-      task: "gather information about AcmeCorp"
-      output: research/acmecorp_raw.md
+```
+workspace/
+├── inbox/
+│   ├── messages/              # Incoming channel messages
+│   │   └── 2026-02-20_001.json
+│   │
+│   ├── handoffs/              # Tasks for subagents
+│   │   ├── task-001.json      # Created by main orchestrator
+│   │   └── cron-digest.json   # Created by gateway scheduler
+│   │
+│   └── reminders/             # Pending reminders
+│       └── reminder-001.json
+│
+├── outbox/
+│   ├── messages/              # Outgoing to channels
+│   │   └── 2026-02-20_001.md
+│   │
+│   └── results/               # Subagent results
+│       └── task-001/
+│           ├── output.md
+│           └── status.json
+│
+└── state/
+    ├── main-context.json      # Main orchestrator context
+    └── handoff-001.json       # Active handoff packets
+```
 
-    - agent: digest-agent
-      task: "summarize research findings"
-      input: research/acmecorp_raw.md
-      output: research/acmecorp_summary.md
+### Handoff Packet Format
+
+When the main orchestrator spawns a subagent, it creates a handoff packet:
+
+```json
+{
+  "task_id": "task-001",
+  "task_type": "research",
+  "created_at": "2026-02-20T10:00:00Z",
+  "instructions": "Research AcmeCorp and provide a summary of their products",
+  "context": {
+    "workspace_path": "/home/user/wingman-workspace",
+    "active_project": "alpha",
+    "memory_summary": "User prefers bullet points...",
+    "relevant_files": []
+  },
+  "input_paths": [],
+  "output_path": "outbox/results/task-001/",
+  "callback": true,
+  "expires_at": "2026-02-20T11:00:00Z"
+}
+```
+
+### Subagent Execution Flow
+
+```
+1. Main orchestrator determines task needs subagent
+   │
+2. Main orchestrator writes handoff packet to inbox/handoffs/
+   │
+3. Gateway detects new handoff, spawns subagent:
+   │   tmux new-session -d -s agent-001 "claude --dangerously-skip-permissions"
+   │
+4. Subagent CLI starts, reads handoff packet
+   │
+5. Subagent executes task, writes to outbox/results/task-001/
+   │
+6. Subagent signals completion (writes status.json)
+   │
+7. Gateway detects completion:
+   │   ├── Notifies main orchestrator (writes to inbox/messages/)
+   │   └── Or sends result directly to channel
+   │
+8. Gateway terminates subagent session
 ```
 
 ### Agent Types
 
-| Agent | Purpose | MCP Access | Skills |
-|-------|---------|------------|--------|
-| email-agent | Email read/write/send | gmail, outlook | email-read, email-draft, email-send |
-| research-agent | Web research, analysis | web-search | web-search, competitive-intel |
-| digest-agent | Generate summaries | gmail, outlook, web-search | digest, summarize |
-| analytics-agent | Metrics and reports | gmail, analytics | metrics-summary, trend-analysis |
-| file-agent | File operations | filesystem (workspace only) | export, convert |
+| Agent | Purpose | Trigger | Session |
+|-------|---------|---------|---------|
+| Main Orchestrator | Interactive chat, coordination | Always running | `claude` |
+| Research Agent | Web research, analysis | On demand | `agent-N` |
+| Digest Agent | Generate summaries, digests | Scheduled | `cron` |
+| Email Agent | Email operations | On demand | `agent-N` |
 
-### Permission Tiers
+---
+
+## Reminders System
+
+Reminders are handled by the Gateway without requiring LLM inference.
+
+### Reminder Flow
+
+```
+User: "Remind me in 2 hours to review the PR"
+
+1. Main orchestrator parses request, writes to inbox/reminders/:
+   {
+     "id": "reminder-001",
+     "trigger_at": "2026-02-20T16:00:00Z",
+     "message": "Review the PR",
+     "channel": "telegram",
+     "chat_id": "123456789",
+     "type": "simple"
+   }
+
+2. Gateway loads reminder, sets in-memory timer
+
+3. At trigger time:
+   • Simple reminder → Gateway sends directly to channel
+   • Complex reminder → Gateway writes to inbox for main orchestrator
+
+4. Gateway sends: "⏰ Reminder: Review the PR"
+```
+
+### Reminder Types
+
+| Type | Handler | Example |
+|------|---------|---------|
+| **Simple** | Gateway (no LLM) | "Remind me in 2 hours to call mom" |
+| **Complex** | Main CLI | "Remind me tomorrow to draft an email to Sarah about the Q4 report" |
+| **Recurring** | Gateway | "Remind me every Monday at 9am" |
+
+### Reminder State Persistence
+
+```json
+// .wingman/sessions/reminders.json
+{
+  "active": [
+    {
+      "id": "reminder-001",
+      "trigger_at": "2026-02-20T16:00:00Z",
+      "message": "Review the PR",
+      "channel": "telegram",
+      "chat_id": "123456789",
+      "status": "pending"
+    }
+  ],
+  "completed": [],
+  "last_checked": "2026-02-20T14:00:00Z"
+}
+```
+
+---
+
+## Cron Tasks
+
+Scheduled tasks spawn dedicated CLI instances.
+
+### Cron Configuration
 
 ```yaml
-permissions:
-  # Tier 1: AUTONOMOUS (No Approval Needed)
-  autonomous:
-    - bot_email:          # Bot's own email account
-        read: true
-        write: true
-        send: true
-    - memory:             # Memory layer files
-        read: true
-        write: true
-    - channels:           # Configured messaging channels
-        send: true
-        receive: true
-    - web_research:       # Allowed MCP search servers
-        search: true
+# .wingman/config/push.yaml
+schedules:
+  morning_digest:
+    enabled: true
+    cron: "0 8 * * *"      # 8am daily
+    task_type: digest
 
-  # Tier 2: READ-ONLY (Configured Once)
-  readonly:
-    - user_email:
-        gmail: "label:Wingman"
-        outlook: "folder:Wingman"
-    - calendar:
-        read: true
+  weekly_summary:
+    enabled: true
+    cron: "0 9 * * 1"      # Monday 9am
+    task_type: summary
+```
 
-  # Tier 3: ELEVATED (Per-Action Approval)
-  elevated:
-    - send_email_as_user:
-        require_approval: true
-        timeout: 5m
-    - calendar_write:
-        require_approval: true
-        timeout: 10m
+### Cron Execution Flow
+
+```
+1. Gateway scheduler triggers at 8am
+   │
+2. Gateway spawns dedicated CLI:
+   │   tmux new-session -d -s cron-digest "claude --dangerously-skip-permissions"
+   │
+3. Gateway writes handoff to inbox/handoffs/cron-digest.json:
+   {
+     "task_id": "cron-digest-2026-02-20",
+     "task_type": "digest",
+     "instructions": "Generate morning digest with emails, tasks, and news",
+     "context": {
+       "memory_summary": "...",
+       "yesterday_activity": "..."
+     }
+   }
+   │
+4. Cron CLI reads handoff, generates digest
+   │
+5. Cron CLI writes to outbox/results/cron-digest/
+   │
+6. Gateway reads result, sends to configured channel
+   │
+7. Gateway terminates cron session
 ```
 
 ---
@@ -363,18 +406,6 @@ wingman-workspace/
 ├── .wingman/                      # Wingman system files
 │   ├── skills/                    # Skills system
 │   │   ├── core/                  # Built-in skills
-│   │   │   ├── communication/
-│   │   │   │   ├── email-read.md
-│   │   │   │   ├── email-draft.md
-│   │   │   │   └── email-send.md
-│   │   │   ├── research/
-│   │   │   │   ├── web-search.md
-│   │   │   │   └── competitive-intel.md
-│   │   │   ├── productivity/
-│   │   │   │   ├── digest.md
-│   │   │   │   └── summarize.md
-│   │   │   └── analytics/
-│   │   │       └── metrics.md
 │   │   └── custom/                # User-added skills
 │   │
 │   ├── memory/                    # Persistent memory
@@ -382,274 +413,148 @@ wingman-workspace/
 │   │   ├── PREFERENCES.md         # Learned preferences
 │   │   └── PERMISSIONS.md         # Permission audit log
 │   │
+│   ├── sessions/                  # Session state
+│   │   ├── main.json              # Main orchestrator state
+│   │   ├── reminders.json         # Active reminders
+│   │   └── agents/                # Subagent states
+│   │
 │   ├── agents/                    # Agent configurations
-│   │   ├── email-agent.yaml
-│   │   ├── research-agent.yaml
-│   │   ├── digest-agent.yaml
-│   │   └── analytics-agent.yaml
 │   │
 │   └── config/
 │       ├── workspace.yaml         # Workspace settings
 │       ├── channels.yaml          # Channel configurations
 │       ├── mcp-whitelist.yaml     # Allowed MCP servers
-│       └── permissions.yaml       # Permission policies
+│       ├── permissions.yaml       # Permission policies
+│       └── push.yaml              # Scheduled tasks config
 │
 ├── projects/                      # Project contexts
-│   ├── project-alpha/
-│   │   ├── context.md             # Project context
-│   │   ├── tasks.json             # Task tracking
-│   │   ├── memory.md              # Project-specific memory
-│   │   └── config.yaml            # Project settings
-│   └── project-beta/
+│   └── project-alpha/
+│       ├── context.md
+│       ├── tasks.json
+│       └── memory.md
 │
-├── references/                    # User reference documents
-│   ├── docs/                      # Core documentation
-│   │   ├── brand-guidelines.md
-│   │   ├── product-spec.md
-│   │   └── api-reference.md
-│   ├── best-practices/            # Best practices & conventions
-│   │   ├── coding-standards.md
-│   │   ├── git-workflow.md
-│   │   └── email-templates.md
-│   └── knowledge/                 # Domain knowledge
-│       ├── glossary.md
-│       ├── competitors.md
-│       └── market-insights.md
+├── references/                    # Reference documents
+│   ├── docs/
+│   ├── best-practices/
+│   └── knowledge/
 │
 ├── inbox/                         # Incoming items
-│   ├── emails/                    # Forwarded emails
-│   │   └── 2026-02-20_*.json
-│   └── tasks/                     # Extracted tasks
-│       └── task_*.json
+│   ├── messages/                  # From channels
+│   ├── handoffs/                  # Tasks for subagents
+│   └── reminders/                 # Pending reminders
+│
+├── outbox/                        # Outgoing items
+│   ├── messages/                  # To channels
+│   └── results/                   # Subagent results
+│
+├── state/                         # Handoff packets & context
 │
 ├── drafts/                        # Work in progress
-│   └── email_*.md
-│
 ├── research/                      # Research outputs
-│   └── 2026-02/
-│       └── competitor-analysis.md
-│
 ├── archive/                       # Completed items
-│
 └── logs/                          # Activity logs
-    └── 2026-02/
-        └── activity.log
-```
-
-### Memory Layer
-
-Memory is stored as Markdown files for human-readability and version control.
-
-#### MEMORY.md Template
-
-```markdown
-# Wingman Memory
-
-## User Profile
-- Name: [User Name]
-- Role: [Roles]
-- Timezone: [TZ]
-- Preferred tone: [Tone]
-
-## Communication Style
-- Email sign-off: "Best, [Name]"
-- Format: bullet points > paragraphs
-- Always include: TL;DR
-
-## Known Contacts
-| Name | Email | Priority | Notes |
-|------|-------|----------|-------|
-| Sarah | sarah@company.com | High | Client |
-| Boss | boss@company.com | Urgent | Manager |
-
-## Active Grants
-| Scope | Granted | Expires |
-|-------|---------|---------|
-| calendar.read | 2026-02-20 | Permanent |
-| gmail.send_as_user | 2026-02-20 10:00 | 1h |
-
-## Research History
-- 2026-02-20: Competitor analysis - AcmeCorp
-```
-
-#### STATE.json Template
-
-```json
-{
-  "last_updated": "2026-02-20T10:30:00Z",
-  "active_project": "project-alpha",
-  "active_session": {
-    "channel": "telegram",
-    "chat_id": "123456789"
-  },
-  "pending_tasks": [],
-  "active_grants": [
-    {
-      "scope": "gmail.send_as_user",
-      "granted_at": "2026-02-20T10:00:00Z",
-      "expires_at": "2026-02-20T11:00:00Z"
-    }
-  ],
-  "stats": {
-    "emails_processed": 47,
-    "emails_sent": 12,
-    "research_queries": 5
-  }
-}
-```
-
-### MCP Server Whitelist
-
-Wingman restricts external access to whitelisted MCP servers only.
-
-```yaml
-# .wingman/config/mcp-whitelist.yaml
-mcp_servers:
-  # Core - Always allowed
-  web-search:
-    enabled: true
-    provider: brave
-    rate_limit: 20/hour
-
-  # Email providers
-  gmail:
-    enabled: true
-    scopes: [gmail.readonly, gmail.send, gmail.labels]
-
-  outlook:
-    enabled: true
-    scopes: [Mail.Read, Mail.Send]
-
-  calendar:
-    enabled: false  # User enables when needed
-
-  # Custom MCP servers (user-defined)
-  custom:
-    - name: my-custom-server
-      enabled: false
-      requires_approval: true
 ```
 
 ---
 
-## Proactive Push System
+## Startup (init.sh)
 
-Wingman can send proactive messages (inspired by Clawdbot's killer feature).
+```bash
+#!/bin/bash
 
-### Push Types
+WORKSPACE="${WORKSPACE:-$HOME/wingman-workspace}"
+GATEWAY_DIR="$WORKSPACE/gateway"
 
-| Type | Trigger | Example |
-|------|---------|---------|
-| **Scheduled** | Cron expression | Morning digest at 8am |
-| **Event-based** | Incoming forwarded email | "New email from boss" |
-| **Reminder** | User-set timer | "Remind me in 2 hours" |
-| **Monitoring** | Periodic check | "Website is down" |
+# Kill existing sessions
+tmux kill-session -t claude 2>/dev/null
+tmux kill-session -t cron 2>/dev/null
 
-### Configuration
+# Start main orchestrator
+tmux new-session -d -s claude -c "$WORKSPACE"
+tmux send-keys -t claude "claude" Enter
 
-```yaml
-# .wingman/config/push.yaml
-proactive:
-  schedules:
-    morning_digest:
-      enabled: true
-      cron: "0 8 * * *"
-      channel: telegram
-      task: "generate morning digest"
+# Start gateway
+cd "$GATEWAY_DIR"
+npm run start &
 
-    weekly_summary:
-      enabled: true
-      cron: "0 9 * * 1"  # Monday 9am
-      channel: telegram
-      task: "generate weekly summary"
-
-  reminders:
-    enabled: true
-    default_channel: telegram
-
-  monitoring:
-    enabled: false  # User enables when needed
-    checks: []
+echo "Wingman started!"
+echo "  Main orchestrator: tmux attach -t claude"
+echo "  Gateway: http://localhost:3000"
 ```
 
 ---
 
 ## Request Flow
 
-### Incoming Message Flow
+### Interactive Message Flow
 
 ```
 1. User sends message via Telegram
    │
-2. Channel receives → Converts to IncomingMessage
+2. Gateway receives → Writes to inbox/messages/
    │
-3. Orchestrator receives
+3. Main CLI (tmux: claude) watches inbox
    │
-   ├── Check session (load context)
-   ├── Check permissions
-   ├── Load active project
-   └── Determine intent
+4. Main CLI reads message, processes
    │
-4. Decompose into tasks
+   ├── Simple response → Write to outbox/messages/
    │
-   ├── Simple task → Single agent
-   └── Complex task → Multiple agents (parallel/sequential)
+   └── Complex task → Create handoff packet in inbox/handoffs/
+                      → Gateway spawns subagent
+                      → Subagent writes to outbox/results/
+                      → Gateway aggregates, writes to outbox/messages/
    │
-5. Spawn agent(s)
+5. Gateway reads outbox/messages/
    │
-   ├── Agent reads from workspace
-   ├── Agent uses whitelisted MCP servers
-   └── Agent writes to workspace
-   │
-6. Aggregate results
-   │
-7. Format response for channel
-   │
-8. Send via channel
+6. Gateway sends to Telegram
 ```
 
-### Permission Request Flow
+### Reminder Flow
 
 ```
-1. Agent needs elevated permission
+1. User: "Remind me in 2 hours to X"
    │
-2. Orchestrator creates permission request
-   ┌─────────────────────────────────────┐
-   │ REQUEST_ID: perm_abc123             │
-   │ ACTION: send_email_as_user          │
-   │ SCOPE: gmail.send                   │
-   │ DETAILS:                            │
-   │   to: sarah@company.com             │
-   │   subject: Monthly Report           │
-   │ EXPIRES: 5 minutes                  │
-   └─────────────────────────────────────┘
+2. Main CLI parses → Writes to inbox/reminders/
    │
-3. Notify user via default channel
+3. Gateway loads reminder, sets timer
    │
-   ├── /approve perm_abc123 (once)
-   ├── /approve perm_abc123 1h
-   ├── /deny perm_abc123
-   └── Timeout → Auto-deny
+4. At trigger time:
    │
-4. Execute or abort
+   ├── Simple → Gateway sends directly to channel
    │
-5. Log to PERMISSIONS.md
+   └── Complex → Gateway writes to inbox/messages/
+                 → Main CLI processes
+```
+
+### Cron Flow
+
+```
+1. Gateway scheduler triggers at scheduled time
+   │
+2. Gateway spawns cron CLI session
+   │
+3. Gateway writes handoff packet
+   │
+4. Cron CLI executes task, writes result
+   │
+5. Gateway reads result, sends to channel
+   │
+6. Gateway terminates cron session
 ```
 
 ---
 
 ## Technical Stack
 
-| Layer | Technology |
-|-------|------------|
-| Runtime | Node.js 22+ / Bun |
+| Component | Technology |
+|-----------|------------|
+| Runtime | Node.js 22+ |
 | Gateway | Fastify |
-| LLM | Claude API (via Anthropic) |
+| LLM | Claude Code CLI (or Codex, GLM CLI, etc.) |
+| Session Management | tmux |
 | Channels | grammY (Telegram), discord.js (Discord) |
-| Email | Gmail API, Microsoft Graph API |
 | State | File-based (.md, .json, .yaml) |
 | Scheduling | node-cron |
-| File Export | PDFKit, marked |
 
 ---
 
@@ -657,21 +562,51 @@ proactive:
 
 ### Workspace Isolation
 
-- Agents can only access files within workspace directory
+- All file operations confined to workspace directory
+- Sandbox validates paths before operations
 - No arbitrary code execution
-- No network access except via whitelisted MCP servers
+- Network access only via whitelisted MCP servers
 
 ### Permission Enforcement
 
-- All elevated actions require explicit approval
-- Grants have expiration times
-- All actions logged to PERMISSIONS.md
+- Autonomous tier: Memory, bot email, configured channels
+- Read-only tier: User email (labeled), calendar read
+- Elevated tier: Send as user, calendar write (requires approval)
 
 ### MCP Whitelist
 
-- Only pre-approved MCP servers can be used
-- Custom servers require manual approval
+- Only pre-approved MCP servers allowed
+- Custom servers require manual configuration
 - Rate limiting per server
+
+---
+
+## Multi-LLM Support
+
+Wingman's CLI-based architecture supports any CLI-based LLM:
+
+| CLI | Configuration |
+|-----|---------------|
+| Claude Code | Default |
+| Codex (OpenAI) | Configure in workspace.yaml |
+| GLM CLI | Configure in workspace.yaml |
+| Local (Ollama) | Configure in workspace.yaml |
+
+```yaml
+# .wingman/config/workspace.yaml
+cli:
+  main:
+    command: "claude"           # Main orchestrator
+    args: []
+
+  subagent:
+    command: "claude"           # Subagents (can differ)
+    args: ["--dangerously-skip-permissions"]
+
+  cron:
+    command: "claude"           # Scheduled tasks
+    args: ["--dangerously-skip-permissions"]
+```
 
 ---
 
@@ -681,4 +616,4 @@ proactive:
 - [MVP_REQUIREMENTS.md](./MVP_REQUIREMENTS.md) - MVP scope
 - [SKILLS_SCHEMA.md](./SKILLS_SCHEMA.md) - Skill format specification
 - [SECURITY.md](./SECURITY.md) - Security model details
-- [Clawdbot](https://clawd.bot) - Inspiration source
+- [tg-agent](../../tg-agent/) - Reference implementation for Telegram bridge
